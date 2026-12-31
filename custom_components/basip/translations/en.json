@@ -1,0 +1,261 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "bas-IP",
+        "description": "Address of the panel or monitor.",
+        "data": {
+          "host": "Host"
+        }
+      },
+      "login": {
+        "title": "Panel login",
+        "description": "Credentials of the panel web page. Three wrong attempts ban this address.",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "rtsp_username": "Video username, if different",
+          "rtsp_password": "Video password, if different"
+        }
+      },
+      "bridge": {
+        "title": "Building intercom on the monitor",
+        "description": "You can leave this empty and set it up later.",
+        "data": {
+          "call_entity": "Call sensor",
+          "open_entity": "Open button",
+          "skip_entities": "Do not ring while on",
+          "caller_name": "Name on the monitor",
+          "open_codes": "Open codes, comma separated"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Device login",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Device login",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The bas-IP device does not respond",
+      "invalid_auth": "Wrong username or password",
+      "invalid_host": "Enter an IP address without http://",
+      "unsupported": "Unsupported device type"
+    },
+    "abort": {
+      "already_configured": "Already configured",
+      "reauth_successful": "Login updated",
+      "cannot_connect": "Device does not respond",
+      "unsupported": "Unsupported",
+      "invalid_host": "Invalid address",
+      "reconfigure_successful": "Login updated"
+    }
+  },
+  "options": {
+    "step": {
+      "bridge": {
+        "title": "Building intercom on the monitor",
+        "description": "You can leave this empty and set it up later.",
+        "data": {
+          "call_entity": "Call sensor",
+          "open_entity": "Open button",
+          "skip_entities": "Do not ring while on",
+          "caller_name": "Name on the monitor",
+          "open_codes": "Open codes, comma separated"
+        }
+      },
+      "panel": {
+        "title": "Panel",
+        "data": {
+          "rtsp_username": "Video username",
+          "rtsp_password": "Video password",
+          "new_video_login": "Set a new video password on the panel (the old one stops working)",
+          "lock": "Lock number",
+          "rtsp_port": "Video port",
+          "rtsp_path": "Video channel"
+        },
+        "description": "The RTSP username and password are set on the panel's own page. Leave the password empty to keep the current one."
+      }
+    },
+    "error": {
+      "video_auth": "The video password is wrong",
+      "video_not_set": "The panel did not accept the new video password"
+    }
+  },
+  "entity": {
+    "button": {
+      "open_door": {
+        "name": "Open door"
+      },
+      "test_call": {
+        "name": "Test call"
+      },
+      "announcement_run": {
+        "name": "Show page now"
+      },
+      "reboot": {
+        "name": "Reboot monitor"
+      }
+    },
+    "event": {
+      "ring": {
+        "name": "Doorbell",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "ring": "Ring"
+            }
+          }
+        }
+      },
+      "access": {
+        "name": "Door",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access_granted_by_valid_identifier": "Access granted by valid identifier",
+              "access_granted_by_master_code": "Access granted by master code",
+              "access_granted_by_api_call": "Access granted by api call",
+              "access_granted_by_remote_server_api_call": "Access granted by remote server api call",
+              "access_granted_by_call_host": "Access granted by call host",
+              "lock_was_opened_by_exit_btn": "Lock was opened by exit btn",
+              "access_denied_by_not_valid_identifier": "Access denied by not valid identifier",
+              "access_denied_by_not_valid_input_code": "Access denied by not valid input code",
+              "access_denied_by_unknown_card": "Access denied by unknown card",
+              "access_denied_by_unknown_qr": "Access denied by unknown qr",
+              "access_denied_by_remote_server_api_call": "Access denied by remote server api call",
+              "access_denied_by_web_api_call": "Access denied by web api call",
+              "door_was_opened": "Door was opened",
+              "door_was_closed": "Door was closed",
+              "door_sensor_was_opened": "Door sensor was opened",
+              "door_sensor_was_closed": "Door sensor was closed",
+              "door_was_not_closed_too_long": "Door was not closed too long",
+              "emergency_lock_is_opened": "Emergency lock is opened"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "call": {
+        "name": "Call",
+        "state": {
+          "idle": "Idle",
+          "ringing": "Ringing",
+          "talking": "Answered"
+        }
+      },
+      "sip_status": {
+        "name": "SIP",
+        "state": {
+          "ok": "Registered",
+          "offline": "Disabled",
+          "error": "Error"
+        }
+      }
+    },
+    "switch": {
+      "dnd": {
+        "name": "Do not disturb schedule"
+      },
+      "silent": {
+        "name": "Silent schedule"
+      },
+      "auto_pickup": {
+        "name": "Auto pickup"
+      },
+      "auto_answer": {
+        "name": "Voicemail"
+      },
+      "auto_hangup": {
+        "name": "Hang up after unlock"
+      },
+      "call_camera": {
+        "name": "Camera during calls"
+      },
+      "protect_unlock": {
+        "name": "Password before unlock"
+      },
+      "hooter": {
+        "name": "External bell"
+      },
+      "announcement": {
+        "name": "Show page in standby"
+      },
+      "standby": {
+        "name": "Screensaver"
+      },
+      "motion": {
+        "name": "Motion detector"
+      }
+    },
+    "number": {
+      "hooter_delay": {
+        "name": "External bell delay"
+      },
+      "announcement_time": {
+        "name": "Page display time"
+      }
+    },
+    "text": {
+      "announcement_url": {
+        "name": "Page address"
+      }
+    },
+    "time": {
+      "dnd_from": {
+        "name": "Do not disturb from"
+      },
+      "dnd_to": {
+        "name": "Do not disturb to"
+      },
+      "silent_from": {
+        "name": "Silent from"
+      },
+      "silent_to": {
+        "name": "Silent to"
+      }
+    },
+    "select": {
+      "standby_mode": {
+        "name": "Screensaver mode",
+        "state": {
+          "clock": "Clock",
+          "photo_frame": "Photo frame",
+          "ip_cam_mode": "Cameras"
+        }
+      },
+      "language": {
+        "name": "Language"
+      }
+    },
+    "notify": {
+      "message": {
+        "name": "On-screen message"
+      }
+    }
+  },
+  "issues": {
+    "video_login": {
+      "title": "The doorbell video needs a password",
+      "description": "{name}: snapshots work, but the panel only streams video with its own RTSP login. Check or set it on the panel's page, then open Settings > Devices & services > bas-IP, press the gear next to the panel and enter the video username and password."
+    }
+  },
+  "exceptions": {
+    "open_failed": {
+      "message": "The panel did not open the door: {error}"
+    },
+    "monitor_failed": {
+      "message": "The monitor did not run the command: {error}"
+    }
+  }
+}

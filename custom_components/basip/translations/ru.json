@@ -1,0 +1,261 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "bas-IP",
+        "description": "Адрес панели или монитора в домашней сети.",
+        "data": {
+          "host": "Адрес"
+        }
+      },
+      "login": {
+        "title": "Вход в панель",
+        "description": "Логин и пароль веб-страницы панели. После трёх неверных попыток панель блокирует адрес.",
+        "data": {
+          "username": "Логин",
+          "password": "Пароль",
+          "rtsp_username": "Логин видео, если отличается",
+          "rtsp_password": "Пароль видео, если отличается"
+        }
+      },
+      "bridge": {
+        "title": "Подъездный домофон на мониторе",
+        "description": "Можно оставить пустым и настроить позже.",
+        "data": {
+          "call_entity": "Датчик звонка",
+          "open_entity": "Кнопка открытия",
+          "skip_entities": "Не звонить, если включено",
+          "caller_name": "Имя на экране монитора",
+          "open_codes": "Коды открытия через запятую"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Вход в устройство",
+        "data": {
+          "username": "Логин",
+          "password": "Пароль"
+        }
+      },
+      "reconfigure": {
+        "title": "Вход в устройство",
+        "data": {
+          "username": "Логин",
+          "password": "Пароль"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Устройство bas-IP не отвечает",
+      "invalid_auth": "Логин или пароль не подошли",
+      "invalid_host": "Введите IP-адрес без http://",
+      "unsupported": "Этот тип устройства не поддерживается"
+    },
+    "abort": {
+      "already_configured": "Устройство уже добавлено",
+      "reauth_successful": "Вход обновлён",
+      "cannot_connect": "Устройство не отвечает",
+      "unsupported": "Не поддерживается",
+      "invalid_host": "Неверный адрес",
+      "reconfigure_successful": "Вход обновлён"
+    }
+  },
+  "options": {
+    "step": {
+      "bridge": {
+        "title": "Подъездный домофон на мониторе",
+        "description": "Можно оставить пустым и настроить позже.",
+        "data": {
+          "call_entity": "Датчик звонка",
+          "open_entity": "Кнопка открытия",
+          "skip_entities": "Не звонить, если включено",
+          "caller_name": "Имя на экране монитора",
+          "open_codes": "Коды открытия через запятую"
+        }
+      },
+      "panel": {
+        "title": "Панель",
+        "data": {
+          "rtsp_username": "Логин видео",
+          "rtsp_password": "Пароль видео",
+          "new_video_login": "Задать на панели новый пароль видео (старый перестанет работать)",
+          "lock": "Номер замка",
+          "rtsp_port": "Порт видео",
+          "rtsp_path": "Канал видео"
+        },
+        "description": "Логин и пароль RTSP задаются на странице самой панели. Пустой пароль оставляет прежний."
+      }
+    },
+    "error": {
+      "video_auth": "Пароль видео не подошёл",
+      "video_not_set": "Панель не приняла новый пароль видео"
+    }
+  },
+  "entity": {
+    "button": {
+      "open_door": {
+        "name": "Открыть дверь"
+      },
+      "test_call": {
+        "name": "Проверить вызов"
+      },
+      "announcement_run": {
+        "name": "Показать страницу сейчас"
+      },
+      "reboot": {
+        "name": "Перезагрузить монитор"
+      }
+    },
+    "event": {
+      "ring": {
+        "name": "Звонок",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "ring": "Звонок"
+            }
+          }
+        }
+      },
+      "access": {
+        "name": "Дверь",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "access_granted_by_valid_identifier": "Открыто ключом или кодом",
+              "access_granted_by_master_code": "Открыто мастер-кодом",
+              "access_granted_by_api_call": "Открыто из Home Assistant или по сети",
+              "access_granted_by_remote_server_api_call": "Открыто сервером",
+              "access_granted_by_call_host": "Открыто во время вызова",
+              "lock_was_opened_by_exit_btn": "Открыто кнопкой выхода",
+              "access_denied_by_not_valid_identifier": "Отказ: неизвестный ключ",
+              "access_denied_by_not_valid_input_code": "Отказ: неверный код",
+              "access_denied_by_unknown_card": "Отказ: неизвестная карта",
+              "access_denied_by_unknown_qr": "Отказ: неизвестный QR",
+              "access_denied_by_remote_server_api_call": "Отказ сервера",
+              "access_denied_by_web_api_call": "Отказ: запрос по сети",
+              "door_was_opened": "Дверь открыта",
+              "door_was_closed": "Дверь закрыта",
+              "door_sensor_was_opened": "Датчик: дверь открыта",
+              "door_sensor_was_closed": "Датчик: дверь закрыта",
+              "door_was_not_closed_too_long": "Дверь долго не закрывают",
+              "emergency_lock_is_opened": "Аварийное открытие"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "call": {
+        "name": "Вызов",
+        "state": {
+          "idle": "Нет вызова",
+          "ringing": "Звонит",
+          "talking": "Ответили"
+        }
+      },
+      "sip_status": {
+        "name": "SIP",
+        "state": {
+          "ok": "Подключён",
+          "offline": "Выключен",
+          "error": "Ошибка"
+        }
+      }
+    },
+    "switch": {
+      "dnd": {
+        "name": "Не беспокоить по расписанию"
+      },
+      "silent": {
+        "name": "Без звука по расписанию"
+      },
+      "auto_pickup": {
+        "name": "Отвечать автоматически"
+      },
+      "auto_answer": {
+        "name": "Автоответчик"
+      },
+      "auto_hangup": {
+        "name": "Завершать вызов после открытия"
+      },
+      "call_camera": {
+        "name": "Камера при вызове"
+      },
+      "protect_unlock": {
+        "name": "Пароль перед открытием"
+      },
+      "hooter": {
+        "name": "Внешний звонок"
+      },
+      "announcement": {
+        "name": "Показывать страницу в ожидании"
+      },
+      "standby": {
+        "name": "Заставка"
+      },
+      "motion": {
+        "name": "Датчик движения"
+      }
+    },
+    "number": {
+      "hooter_delay": {
+        "name": "Задержка внешнего звонка"
+      },
+      "announcement_time": {
+        "name": "Сколько показывать страницу"
+      }
+    },
+    "text": {
+      "announcement_url": {
+        "name": "Адрес страницы"
+      }
+    },
+    "time": {
+      "dnd_from": {
+        "name": "Не беспокоить с"
+      },
+      "dnd_to": {
+        "name": "Не беспокоить до"
+      },
+      "silent_from": {
+        "name": "Без звука с"
+      },
+      "silent_to": {
+        "name": "Без звука до"
+      }
+    },
+    "select": {
+      "standby_mode": {
+        "name": "Вид заставки",
+        "state": {
+          "clock": "Часы",
+          "photo_frame": "Фоторамка",
+          "ip_cam_mode": "Камеры"
+        }
+      },
+      "language": {
+        "name": "Язык"
+      }
+    },
+    "notify": {
+      "message": {
+        "name": "Сообщение на экран"
+      }
+    }
+  },
+  "issues": {
+    "video_login": {
+      "title": "Видео камеры-звонка ждёт пароль",
+      "description": "{name}: снимки приходят, а живое видео панель отдаёт только со своим логином RTSP. Откройте «Настройки» → «Устройства и службы» → bas-IP, нажмите шестерёнку у панели и введите логин и пароль видео или задайте новый пароль."
+    }
+  },
+  "exceptions": {
+    "open_failed": {
+      "message": "Панель не открыла дверь: {error}"
+    },
+    "monitor_failed": {
+      "message": "Монитор не выполнил команду: {error}"
+    }
+  }
+}

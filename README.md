@@ -1,0 +1,52 @@
+# bas-IP intercom for Home Assistant
+
+[Описание на русском](README.ru.md)
+
+Local control of bas-IP door panels and indoor monitors. No bas-IP cloud, no SIP server.
+
+This is an unofficial project. It is not made or supported by bas-IP.
+
+## What works
+
+| | Door panel | Indoor monitor |
+|---|---|---|
+| Tested on | AV-03D, firmware 3.12.1 | AT-07L, firmware 5.12.1 |
+| Camera | snapshots and live video | |
+| Events | doorbell ring, door and access log | |
+| Control | open the door | do not disturb, silent mode, auto answer, standby screen, language, message, reboot |
+| Calls | | rings when another intercom in Home Assistant rings |
+
+Other models use the same documented API and may work, but nobody has checked them yet. Reports are welcome in Issues.
+
+Checked on real devices: snapshots, live video, the ring event and calling the monitor. Opening the door from Home Assistant follows the bas-IP documentation but has not been tried on a real lock. There is no two-way audio.
+
+## Install
+
+Needs Home Assistant 2026.3 or newer.
+
+1. In HACS open the menu, choose *Custom repositories*, add `https://github.com/zwulf1k/ha-basip` with the type *Integration*.
+2. Install *bas-IP intercom* and restart Home Assistant.
+3. Open *Settings → Devices & services → Add integration → bas-IP* and enter the IP address of the device.
+
+A panel asks for the username and password of its web page. A monitor needs no password for calls; add one later with *Reconfigure* to get its settings as entities.
+
+Wrong passwords: a panel blocks an address after three of them. The integration never retries a rejected login by itself, it asks you for a new password.
+
+### Video
+
+The panel has a separate login for its video stream. If it differs from the web login you only get snapshots, and Home Assistant shows a hint in *Repairs*. Open the options of the panel to enter the video password or to set a new one.
+
+## Ring the monitor from another intercom
+
+In the options of the monitor choose any `binary_sensor` that turns on when someone rings and, if you like, a `button` that opens that door. When the sensor turns on, the monitor rings. Pressing the unlock button on the monitor during the call presses your button in Home Assistant.
+
+*Do not call when on* lists switches that stop the call, for example an auto-open mode. The *Test call* button rings the monitor and never opens a door.
+
+## Development
+
+```
+pip install -r requirements_test.txt
+python -m pytest -q
+```
+
+MIT license.

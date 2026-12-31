@@ -1,0 +1,22 @@
+{
+  "domain": "basip",
+  "name": "bas-IP",
+  "codeowners": [
+    "@zwulf1k"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "ffmpeg"
+  ],
+  "dhcp": [
+    {
+      "macaddress": "706979*"
+    }
+  ],
+  "documentation": "https://github.com/zwulf1k/ha-basip",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/zwulf1k/ha-basip/issues",
+  "requirements": [],
+  "version": "0.6.0"
+}
