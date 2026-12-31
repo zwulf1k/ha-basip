@@ -10,7 +10,7 @@ This is an unofficial project. It is not made or supported by bas-IP.
 
 | | Door panel | Indoor monitor |
 |---|---|---|
-| Tested on | AV-03D, firmware 3.12.1 and 3.14.2 | AT-07L, firmware 5.12.1 |
+| Tested on | AV-03D, firmware 3.12.1 and 3.14.2 | AT-07L, firmware 5.12.1. Firmware 6 is **not tested** |
 | Camera | snapshots and live video | |
 | Events | doorbell ring, door and access log | |
 | Control | open the door | do not disturb, silent mode, auto answer, standby screen, language, message, reboot |
@@ -40,7 +40,7 @@ The panel has a separate login for its video stream. If it differs from the web 
 
 Old and new firmware work with the same version of the integration. After an update of the device the integration reloads by itself and shows the new version.
 
-Newer monitor firmware (6.0.0) moves the web page to HTTPS with a self-signed certificate. The integration follows that move on the same address only and does not verify the certificate. This is tested against a simulated device, not on a real monitor.
+Newer monitor firmware (6.0.0) moves the web page to HTTPS with a self-signed certificate. The integration follows that move on the same address only and does not verify the certificate. **Nobody has tried firmware 6 on a real monitor yet**, only a simulated device was used. If you have one, please report in Issues.
 
 ## Ring the monitor from another intercom
 
