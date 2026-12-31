@@ -8,10 +8,11 @@ import binascii
 import hashlib
 import json
 import secrets
-from string import ascii_letters, digits
+from string import ascii_letters, ascii_lowercase, ascii_uppercase, digits
 from typing import Any
 
 import aiohttp
+from yarl import URL
 
 TIMEOUT = aiohttp.ClientTimeout(total=8)
 
@@ -21,6 +22,20 @@ MONITOR_BASES = ("/api",)
 
 VIDEO_LOGIN = "/device/settings/rtsp"
 USER_KEYS = ("username", "login", "user")
+REDIRECTS = (301, 302, 303, 307, 308)
+
+
+def _password() -> str:
+    """Letters of both cases and digits, 18 characters."""
+    return "".join(
+        secrets.choice(kind)
+        for kind in (
+            *[ascii_letters + digits] * 15,
+            ascii_lowercase,
+            ascii_uppercase,
+            digits,
+        )
+    )
 
 
 class BasipError(Exception):
@@ -51,6 +66,7 @@ class BasipClient:
         self._username = username
         self._password = password
         self._bases = bases
+        self._origin = URL(f"http://{host}")
         self._base: str | None = None
         self._token: str | None = None
         self._log_path: str | None = None
@@ -70,18 +86,32 @@ class BasipClient:
         body: Any = None,
     ) -> tuple[int, bytes]:
         """GET, or POST when there is a body."""
+        status, answer, location = await self._send(path, params, auth, body)
+        if status in REDIRECTS and self._origin.scheme == "http" and location:
+            target = URL(location)
+            if target.scheme == "https" and target.host == self._origin.host:
+                # Newer firmware moves the API to HTTPS.
+                self._origin = target.origin()
+                status, answer, _ = await self._send(path, params, auth, body)
+        return status, answer
+
+    async def _send(
+        self, path: str, params: dict[str, str] | None, auth: bool, body: Any
+    ) -> tuple[int, bytes, str | None]:
         headers = {"Authorization": f"Bearer {self._token}"} if auth else {}
         try:
             async with self._session.request(
                 "GET" if body is None else "POST",
-                f"http://{self.host}{path}",
+                f"{self._origin}{path}",
                 params=params,
                 json=body,
                 headers=headers,
                 timeout=TIMEOUT,
                 allow_redirects=False,
+                # The devices sign their own certificates.
+                ssl=self._origin.scheme != "https",
             ) as resp:
-                return resp.status, await resp.read()
+                return resp.status, await resp.read(), resp.headers.get("Location")
         except (aiohttp.ClientError, TimeoutError) as err:
             # The aiohttp error text may contain a URL with the password hash.
             raise BasipError(f"cannot reach {self.host}: {type(err).__name__}") from None
@@ -193,8 +223,13 @@ class BasipClient:
             raise BasipError("the panel cannot change its video password")
         key = next((key for key in USER_KEYS if key in section), USER_KEYS[0])
         user = section.get(key) or "admin"
-        password = "".join(secrets.choice(ascii_letters + digits) for _ in range(16))
-        await self.write(VIDEO_LOGIN, {**section, key: user, "password": password})
+        password = _password()
+        try:
+            await self.write(VIDEO_LOGIN, {**section, key: user, "password": password})
+        except BasipError:
+            # Firmware 3.14 has stricter password rules, older one takes no symbols.
+            password += "-"
+            await self.write(VIDEO_LOGIN, {**section, key: user, "password": password})
         return user, password
 
     async def open_lock(self, lock: int) -> None:

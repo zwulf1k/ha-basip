@@ -2,11 +2,13 @@ import asyncio
 
 import pytest
 from homeassistant import config_entries
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.basip import bridge as bridge_mod, config_flow
 import custom_components.basip as basip
-from custom_components.basip.api import BasipError
+from custom_components.basip.api import MONITOR_BASES, BasipClient, BasipError
 from custom_components.basip.rtsp import probe
 from custom_components.basip.camera import rtsp_url
 
@@ -303,6 +305,56 @@ async def test_new_video_login(hass, panel, monkeypatch):
         "new_video_login": True, "lock": 1, "rtsp_port": panel.video.port, "rtsp_path": "ch01"})
     await hass.async_block_till_done()
     assert res["type"] == "create_entry" and video() == "ok"
-    assert panel.video.user == "video" and len(panel.video.password) == 16
+    assert panel.video.user == "video" and len(panel.video.password) == 18
     assert "new_video_login" not in entry.options
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_new_video_login_strict_rules(hass, panel, monkeypatch):
+    """Прошивка 3.14 требует знак в пароле видео."""
+    panel.video_rule = r"(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[-!_]).{8,32}"
+    entry, video = await start_video(hass, panel, monkeypatch)
+    user, password = await entry.runtime_data.client.new_video_login()
+    assert password == panel.video.password and password.endswith("-")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_https_redirect(hass, monitor, tmp_path):
+    """Прошивка 6.0 перенаправляет на HTTPS. Пароль и токен по HTTP больше не идут."""
+    monitor.info = {**MONITOR_INFO, "firmware_version": "6.0.0", "api_version": "1.9.0"}
+    monitor.sections = {"sip/status": {"status": "offline"}}
+    await monitor.secure(tmp_path)
+    client = BasipClient(async_get_clientsession(hass), monitor.host, "admin", "secret", MONITOR_BASES)
+    assert (await client.info())["firmware_version"] == "6.0.0"
+    assert await client.read("/sip/status") == {"status": "offline"}
+    await client.write("/main/dnd", {"a": 1})
+    assert monitor.posts == [("main/dnd", {"a": 1})] and monitor.plain == ["/api/info"]
+    await monitor.front.cleanup()
+
+
+async def test_foreign_redirect(hass, monitor, tmp_path):
+    monitor.to = "localhost"
+    await monitor.secure(tmp_path)
+    client = BasipClient(async_get_clientsession(hass), monitor.host, "admin", "secret", MONITOR_BASES)
+    with pytest.raises(BasipError):
+        await client.info()
+    await monitor.front.cleanup()
+
+
+async def test_firmware_updated(hass, panel):
+    """После обновления панель настраивается заново и показывает новую версию."""
+    entry = (await add_panel(hass, panel))["result"]
+    await hass.async_block_till_done()
+    first = entry.runtime_data
+    token, panel.ok = panel.ok, lambda req: False
+    await first.async_refresh()
+    panel.ok = token
+    panel.info = {**PANEL_INFO, "firmware_version": "3.14.2"}
+    first.client._rejected = False
+    first.last_update_success = False
+    await first.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.runtime_data is not first
+    device = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)[0]
+    assert device.sw_version == "3.14.2"
     assert await hass.config_entries.async_unload(entry.entry_id)

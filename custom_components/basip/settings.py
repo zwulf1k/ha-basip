@@ -18,6 +18,7 @@ from homeassistant.helpers.update_coordinator import (
 
 from .api import BasipAuthError, BasipClient, BasipError
 from .const import DOMAIN, SETTINGS_INTERVAL
+from .coordinator import reload_if_updated
 from .entity import device_info
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,6 +77,8 @@ class SettingsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     data[path] = section
         if failed and not data:
             raise UpdateFailed(str(failed)) from failed
+        if not self.last_update_success:
+            await reload_if_updated(self.hass, self.config_entry, self.client, self.info)
         return data
 
     async def change(self, path: str, keys: tuple[str, ...], value: Any) -> None:

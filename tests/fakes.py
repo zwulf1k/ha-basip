@@ -2,7 +2,10 @@
 
 import asyncio
 import hashlib
+import re
+import ssl
 import struct
+import subprocess
 
 from aiohttp import web
 
@@ -19,6 +22,8 @@ class FakePanel:
         self.info, self.password = info, password
         self.video, self.shown = None, None
         self.posts, self.runs, self.sections = [], [], {}
+        self.video_rule = r"[a-zA-Z0-9]+"
+        self.plain, self.to = [], None
         self.opened, self.log, self.logins, self.token = [], [], 0, None
 
     async def start(self):
@@ -36,6 +41,28 @@ class FakePanel:
         site = web.TCPSite(self.runner, "127.0.0.1", 0)
         await site.start()
         self.host = "127.0.0.1:%d" % self.runner.addresses[0][1]
+
+    async def secure(self, folder):
+        """Как в новой прошивке: HTTP перенаправляет на HTTPS со своим сертификатом."""
+        cert, key = folder / "c.pem", folder / "k.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                        "-subj", "/CN=bas-ip", "-keyout", key, "-out", cert], check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        site = web.TCPSite(self.runner, "127.0.0.1", 0, ssl_context=ctx)
+        await site.start()
+        port = self.runner.addresses[1][1]
+
+        async def move(req):
+            self.plain.append(req.path)
+            raise web.HTTPMovedPermanently(f"https://{self.to or '127.0.0.1'}:{port}{req.path_qs}")
+
+        app = web.Application()
+        app.router.add_route("*", "/{path:.*}", move)
+        self.front = web.AppRunner(app)
+        await self.front.setup()
+        await web.TCPSite(self.front, "127.0.0.1", 0).start()
+        self.host = "127.0.0.1:%d" % self.front.addresses[0][1]
 
     def info_(self):
         return dict(self.info)
@@ -60,6 +87,8 @@ class FakePanel:
             return web.json_response({"error": "x"}, status=401)
         if req.method == "POST":
             body = await req.json()
+            if not re.fullmatch(self.video_rule, body["password"]):
+                return web.json_response({"error": "Wrong password"}, status=400)
             self.video.user, self.video.password = body["username"], body["password"]
             return web.json_response({})
         return web.json_response({"username": self.video.user if self.video else "",
@@ -96,9 +125,11 @@ class FakePanel:
 class FakeMonitor(asyncio.DatagramProtocol):
     """answer: снять трубку; via: как прислать код; code: что нажать."""
 
-    def __init__(self, answer=True, via="rtp", code="#", status=None, silent=False):
+    def __init__(self, answer=True, via="rtp", code="#", status=None, silent=False,
+                 lose=0, audio="0"):
         self.answer, self.via, self.code = answer, via, code
         self.status, self.silent = status, silent
+        self.lose, self.audio, self.payloads = lose, audio, set()
         self.seen, self.rtp_packets = [], 0
         self.rang = asyncio.Event()
 
@@ -111,6 +142,7 @@ class FakeMonitor(asyncio.DatagramProtocol):
         class Rtp(asyncio.DatagramProtocol):
             def datagram_received(self, data, addr):
                 outer.rtp_packets += 1
+                outer.payloads.add(data[1] & 0x7F)
 
         self.rtp, _ = await loop.create_datagram_endpoint(Rtp, local_addr=(host, 0))
 
@@ -149,10 +181,12 @@ class FakeMonitor(asyncio.DatagramProtocol):
                 self.reply(msg, self.status)
             elif self.answer:
                 port = self.rtp.get_extra_info("sockname")[1]
-                self.reply(msg, "200 OK", f"v=0\r\nc=IN IP4 127.0.0.1\r\nm=audio {port} RTP/AVP 0 96\r\n"
+                self.reply(msg, "200 OK", f"v=0\r\nc=IN IP4 127.0.0.1\r\nm=audio {port} RTP/AVP {self.audio} 96\r\n"
                                           "a=rtpmap:96 telephone-event/8000\r\n")
         elif msg.method == "ACK" and not self.status:
             asyncio.get_running_loop().call_later(0.1, self.press)
+        elif msg.method in ("CANCEL", "BYE") and self.seen.count(msg.method) <= self.lose:
+            return
         elif msg.method == "CANCEL":
             self.reply(msg, "200 OK")
             self.reply(self.inv, "487 Request Terminated")

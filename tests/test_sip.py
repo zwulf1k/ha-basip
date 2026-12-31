@@ -71,3 +71,22 @@ async def test_silent_monitor():
     mon = FakeMonitor(silent=True)
     assert await call(mon, ring=1.2) == ("failed", 0)
     assert mon.seen == ["INVITE", "INVITE"]
+
+
+async def test_lost_bye_is_repeated():
+    """Потерянный пакет не оставляет монитор в разговоре."""
+    mon = FakeMonitor(lose=1)
+    assert await call(mon) == ("opened", 1)
+    assert mon.seen.count("BYE") == 2
+
+
+async def test_lost_cancel_is_repeated():
+    mon = FakeMonitor(answer=False, lose=1)
+    assert await call(mon, ring=0.3) == ("no_answer", 0)
+    assert mon.seen == ["INVITE", "CANCEL", "CANCEL", "ACK"]
+
+
+async def test_far_end_codec():
+    mon = FakeMonitor(audio="8 0")
+    assert await call(mon) == ("opened", 1)
+    assert mon.payloads == {8}

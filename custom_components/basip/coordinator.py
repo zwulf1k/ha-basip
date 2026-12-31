@@ -20,6 +20,19 @@ _LOGGER = logging.getLogger(__name__)
 SAME_CALL = 120.0
 
 
+async def reload_if_updated(
+    hass: HomeAssistant, entry: ConfigEntry, client: BasipClient, info: dict[str, Any]
+) -> None:
+    """Set the device up again when it comes back with other firmware."""
+    try:
+        now = await client.info()
+    except BasipError:
+        return
+    if now.get("firmware_version") != info.get("firmware_version"):
+        info["firmware_version"] = now.get("firmware_version")
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
 class PanelCoordinator(DataUpdateCoordinator[None]):
     """Detect new calls in the panel log."""
 
@@ -60,6 +73,8 @@ class PanelCoordinator(DataUpdateCoordinator[None]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except BasipError as err:
             raise UpdateFailed(str(err)) from err
+        if not self.last_update_success:
+            await reload_if_updated(self.hass, self.config_entry, self.client, self.info)
         keys = self._fresh(items)
         calls = [key for key in keys if key.startswith(CALL_EVENT_PREFIX)]
         # A missed call may be logged as a second row for the same ring.
