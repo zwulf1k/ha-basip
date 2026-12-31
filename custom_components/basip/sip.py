@@ -18,7 +18,8 @@ import struct
 _LOGGER = logging.getLogger(__name__)
 
 DTMF = "0123456789*#ABCD"
-SILENCE = b"\xff" * 160
+# RTP payload type to a 20 ms frame of silence: PCMU and PCMA.
+SILENCE = {0: b"\xff" * 160, 8: b"\xd5" * 160}
 ALLOW = "INVITE, ACK, CANCEL, BYE, INFO, OPTIONS"
 
 OPENED = "opened"
@@ -104,6 +105,9 @@ class SipCall:
         self._cseq = 1
         self._digits = ""
         self._dtmf_type = 101
+        self._audio_type = 0
+        self._bye_done = asyncio.Event()
+        self._hung_up = False
         self._dtmf_seen: int | None = None
         self._rtp_to: tuple[str, int] | None = None
         self._provisional = asyncio.Event()
@@ -158,7 +162,7 @@ class SipCall:
                 await asyncio.wait_for(self._done.wait(), talk_timeout)
             if self._result == OPENED:
                 await self._on_open()
-            self._request("BYE")
+            await self._bye()
             return self._result
         finally:
             for task in tasks:
@@ -233,28 +237,40 @@ class SipCall:
         # Nothing to cancel before the first reply: the monitor has not seen the call.
         if not self._provisional.is_set():
             return
-        self._send(
+        await self._repeat(
             f"CANCEL sip:1@{self.host}:{self.port} SIP/2.0",
             self._head("CANCEL", self._branch, 1, f"<sip:1@{self.host}>"),
+            self._final,
         )
-        with suppress(TimeoutError):
-            await asyncio.wait_for(self._final.wait(), 1)
         if self.answered:
             # Answered at the same moment: the call exists and must be ended.
-            self._request("BYE")
+            await self._bye()
 
     def _ack(self, ok: bool) -> None:
         branch = "z9hG4bK" + secrets.token_hex(8) if ok else self._branch
         target = self._target if ok else f"sip:1@{self.host}:{self.port}"
         self._send(f"ACK {target} SIP/2.0", self._head("ACK", branch, 1, self._to))
 
-    def _request(self, method: str) -> None:
+    async def _bye(self) -> None:
+        if self._hung_up:
+            return
         self._cseq += 1
         branch = "z9hG4bK" + secrets.token_hex(8)
-        self._send(
-            f"{method} {self._target} SIP/2.0",
-            self._head(method, branch, self._cseq, self._to),
+        await self._repeat(
+            f"BYE {self._target} SIP/2.0",
+            self._head("BYE", branch, self._cseq, self._to),
+            self._bye_done,
         )
+
+    async def _repeat(
+        self, start: str, headers: list[str], done: asyncio.Event
+    ) -> None:
+        """Send until confirmed: a lost packet must not leave the monitor ringing."""
+        for delay in (0.5, 0.5, 1, 1, 1):
+            self._send(start, headers)
+            with suppress(TimeoutError):
+                await asyncio.wait_for(done.wait(), delay)
+                return
 
     # --- incoming messages ---
 
@@ -265,7 +281,10 @@ class SipCall:
         if msg.method:
             self._on_request(msg, addr)
             return
-        if msg.status is None or "INVITE" not in msg.get("cseq").upper():
+        kind = msg.get("cseq").upper()
+        if msg.status is not None and "BYE" in kind and msg.status >= 200:
+            self._bye_done.set()
+        if msg.status is None or "INVITE" not in kind:
             return
         self._provisional.set()
         if msg.status < 200:
@@ -301,6 +320,8 @@ class SipCall:
         text = "\r\n".join([f"SIP/2.0 {code}", *headers, "Content-Length: 0"])
         self._sip.sendto(f"{text}\r\n\r\n".encode(), addr)
         if msg.method == "BYE":
+            self._hung_up = True
+            self._bye_done.set()
             self._done.set()
         elif msg.method == "INFO":
             match = re.search(r"Signal\s*=\s*([0-9*#A-D]+)", msg.body, re.I)
@@ -311,9 +332,12 @@ class SipCall:
 
     def _read_sdp(self, body: str) -> None:
         host = re.search(r"^c=IN IP4 (\S+)", body, re.M)
-        port = re.search(r"^m=audio (\d+)", body, re.M)
+        port = re.search(r"^m=audio (\d+) \S+ ?([\d ]*)", body, re.M)
         if port and int(port.group(1)):
             self._rtp_to = (host.group(1) if host else self.host, int(port.group(1)))
+            # Talk in the codec the monitor put first.
+            kinds = [int(kind) for kind in port.group(2).split()]
+            self._audio_type = next((kind for kind in kinds if kind in SILENCE), 0)
         if kind := re.search(r"^a=rtpmap:(\d+) telephone-event", body, re.M | re.I):
             self._dtmf_type = int(kind.group(1))
 
@@ -344,7 +368,7 @@ class SipCall:
         seq, stamp = random.randrange(2**16), random.randrange(2**31)
         ssrc = random.randrange(2**32)
         while True:
-            head = struct.pack("!BBHII", 0x80, 0, seq, stamp, ssrc)
-            self._rtp.sendto(head + SILENCE, self._rtp_to)
+            head = struct.pack("!BBHII", 0x80, self._audio_type, seq, stamp, ssrc)
+            self._rtp.sendto(head + SILENCE[self._audio_type], self._rtp_to)
             seq, stamp = (seq + 1) % 2**16, (stamp + 160) % 2**32
             await asyncio.sleep(0.02)
