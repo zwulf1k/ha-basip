@@ -6,6 +6,20 @@
 
 Проект неофициальный, компания bas-IP его не делает и не поддерживает.
 
+[![Открыть в HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=zwulf1k&repository=ha-basip&category=integration)
+
+## Как выглядит
+
+Снято на тестовом Home Assistant с имитацией устройств, картинка камеры нарисована.
+
+**Вызывная панель**
+
+<img src="docs/panel.png" alt="Вызывная панель" width="700">
+
+**Монитор**
+
+<img src="docs/monitor.png" alt="Монитор" width="700">
+
 ## Что работает
 
 | | Вызывная панель | Монитор |

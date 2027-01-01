@@ -6,6 +6,20 @@ Local control of bas-IP door panels and indoor monitors. No bas-IP cloud, no SIP
 
 This is an unofficial project. It is not made or supported by bas-IP.
 
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=zwulf1k&repository=ha-basip&category=integration)
+
+## Screenshots
+
+Taken on a test Home Assistant with simulated devices and a drawn camera picture.
+
+**Door panel**
+
+<img src="docs/panel.png" alt="Door panel" width="700">
+
+**Indoor monitor**
+
+<img src="docs/monitor.png" alt="Indoor monitor" width="700">
+
 ## What works
 
 | | Door panel | Indoor monitor |
