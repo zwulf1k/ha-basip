@@ -87,7 +87,7 @@ async def test_lock_and_door(hass, panel):
 
 async def test_keys(hass, panel):
     open_, send = await setup(hass, panel)
-    new = {"name": "Nanny", "owner": "guest", "identifier_type": "inputCode", "number": "12", "lock": "first"}
+    new = {"name": "Nanny", "owner": "guest", "identifier_type": "code", "number": "12", "lock": "first"}
     flow = await open_("key_add")
     assert (await send(flow["flow_id"], new))["errors"] == {"base": "bad_number"}
     res = await send(flow["flow_id"], {**new, "number": "445566", "valid_to": "2099-01-01 10:00:00", "max_passes": 3})

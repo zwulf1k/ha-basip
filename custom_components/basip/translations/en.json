@@ -634,7 +634,7 @@
     },
     "identifier_type": {
       "options": {
-        "inputCode": "Code",
+        "code": "Code",
         "card": "Card",
         "ukey": "Key fob",
         "qr": "QR",

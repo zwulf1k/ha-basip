@@ -30,13 +30,13 @@ KEYS = "/access/identifier"
 
 LOCKS = (1, 2)
 LOCK_TYPES = ["electromagnetic", "electromechanical"]
-KEY_TYPES = ["card", "ukey", "inputCode", "qr", "license_plate"]
+KEY_TYPES = ["card", "ukey", "code", "qr", "license_plate"]
 KEY_LOCKS = ["first", "second", "all"]
 OWNERS = ["owner", "guest"]
 NUMBERS = {
     "card": r"\d{1,20}|([0-9A-Fa-f]{2}[-:]){7}[0-9A-Fa-f]{2}",
     "ukey": r"\d{1,20}|([0-9A-Fa-f]{2}[-:]){7}[0-9A-Fa-f]{2}",
-    "inputCode": r"\d{4,10}",
+    "code": r"\d{4,10}",
     "qr": r"[^\s]{5,12}",
     "license_plate": r".{1,100}",
 }
@@ -119,7 +119,8 @@ def key_body(data: dict[str, Any]) -> dict[str, Any] | str:
     passes = data.get("max_passes")
     return {
         "identifier_owner": {"name": name, "type": data["owner"]},
-        "identifier_type": kind,
+        # Translation keys are lower case, the panel wants its own name.
+        "identifier_type": "inputCode" if kind == "code" else kind,
         "identifier_number": number,
         "lock": data["lock"],
         "valid": {
@@ -438,7 +439,7 @@ class AccessSteps:
         fields = {
             vol.Required("name"): str,
             vol.Required("owner", default="guest"): _list(OWNERS, "owner"),
-            vol.Required("identifier_type", default="inputCode"): _list(
+            vol.Required("identifier_type", default="code"): _list(
                 KEY_TYPES, "identifier_type"
             ),
             vol.Required("number"): SECRET,

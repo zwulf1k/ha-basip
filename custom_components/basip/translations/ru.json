@@ -634,7 +634,7 @@
     },
     "identifier_type": {
       "options": {
-        "inputCode": "Код",
+        "code": "Код",
         "card": "Карта",
         "ukey": "Брелок",
         "qr": "QR",
