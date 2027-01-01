@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 import logging
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -16,8 +16,40 @@ from .api import BasipAuthError, BasipClient, BasipError, event_key
 from .const import ACCESS_EVENTS, CALL_EVENT_PREFIX, DOMAIN, SCAN_INTERVAL
 from .rtsp import OFFLINE, Video
 
+if TYPE_CHECKING:
+    from .settings import SettingsCoordinator
+
 _LOGGER = logging.getLogger(__name__)
 SAME_CALL = 120.0
+RINGING, ANSWERED, MISSED, FINISHED = "ringing", "answered", "missed", "finished"
+
+
+def _is_call(key: str) -> bool:
+    """A visitor's call. Calls from the web page of the panel do not count."""
+    return key.startswith(CALL_EVENT_PREFIX) and not key.endswith("_web")
+
+
+def call_outcome(items: list[dict[str, Any]]) -> str | None:
+    """What the log says about the newest call.
+
+    Firmware puts the outcome in the same row or in a later one.
+    """
+    rows = sorted(
+        (item for item in items if isinstance(item.get("timestamp"), int)),
+        key=lambda item: item["timestamp"],
+        reverse=True,
+    )
+    outcome = None
+    for item in rows:
+        text = f"{event_key(item)} {item.get('info')}"
+        if outcome is None:
+            if "answered_true" in text:
+                outcome = ANSWERED
+            elif "answered_false" in text or event_key(item).endswith("call_missed"):
+                outcome = MISSED
+        if _is_call(event_key(item)):
+            return outcome or RINGING
+    return None
 
 
 async def reload_if_updated(
@@ -50,8 +82,11 @@ class PanelCoordinator(DataUpdateCoordinator[None]):
         self.info = info
         self.video = Video(OFFLINE)
         self.rtsp: tuple[str, int, str, str, str] = ("", 0, "", "", "")
+        self.settings: SettingsCoordinator | None = None
+        # Runs when a lost panel answers again.
         self._last: int | None = None
-        self._rang = -SAME_CALL
+        self._rang = self._since = -SAME_CALL
+        self.last_call: str | None = None
         self._at_last: set[str] = set()
         self._listeners_ring: list[Callable[[], None]] = []
         self._listeners_access: list[Callable[[str], None]] = []
@@ -75,18 +110,29 @@ class PanelCoordinator(DataUpdateCoordinator[None]):
             raise UpdateFailed(str(err)) from err
         if not self.last_update_success:
             await reload_if_updated(self.hass, self.config_entry, self.client, self.info)
+        first = self._last is None
         keys = self._fresh(items)
-        calls = [key for key in keys if key.startswith(CALL_EVENT_PREFIX)]
+        calls = [key for key in keys if _is_call(key)]
         # A missed call may be logged as a second row for the same ring.
         repeat = time.monotonic() - self._rang < SAME_CALL
         if any(not (repeat and key.endswith("missed")) for key in calls):
             self._rang = time.monotonic()
             for action in self._listeners_ring:
                 action()
+        self._follow_call(items, bool(calls) and not first)
         for key in keys:
             if key in ACCESS_EVENTS:
                 for access in self._listeners_access:
                     access(key)
+
+    def _follow_call(self, items: list[dict[str, Any]], new: bool) -> None:
+        """Outcome of the newest call. Old firmware may never report it."""
+        if new:
+            self._since = time.monotonic()
+        outcome = call_outcome(items)
+        if outcome == RINGING and time.monotonic() - self._since > SAME_CALL:
+            outcome = FINISHED
+        self.last_call = outcome
 
     def _fresh(self, items: list[dict[str, Any]]) -> list[str]:
         """Events newer than the last seen row, oldest first.

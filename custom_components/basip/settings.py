@@ -1,4 +1,4 @@
-"""Monitor settings: read, write and the shared entity base."""
+"""Device settings: read, write and the shared entity base."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .api import BasipAuthError, BasipClient, BasipError
-from .const import DOMAIN, SETTINGS_INTERVAL
+from .const import DOMAIN, PANEL_SETTINGS_INTERVAL, SETTINGS_INTERVAL
 from .coordinator import reload_if_updated
 from .entity import device_info
 
@@ -30,7 +30,41 @@ STANDBY = "/advanced/standby"
 MOTION = "/security/motiondetector"
 LANGUAGE = "/language"
 SIP = "/sip/status"
-SECTIONS = (DND, CALLS, ANNOUNCEMENT, STANDBY, MOTION, LANGUAGE, SIP)
+NETWORK = "/network/settings"
+SECTIONS = (DND, CALLS, ANNOUNCEMENT, STANDBY, MOTION, LANGUAGE, SIP, NETWORK)
+
+AUTO_ANSWER = "/device/call/auto_answer"
+DIAL_TIME = "/device/call/dial/timeout"
+TALK_TIME = "/device/call/talk/timeout"
+VOLUME = "/device/settings/volume"
+LIGHT = "/device/camera/light_settings"
+PANEL_LANGUAGE = "/device/language"
+CALL_SOUND = "/advanced/notification/call-start"
+ANSWER_SOUND = "/advanced/notification/conversation-start"
+RING_TONE = "/advanced/notification/ringing/tone/sound"
+NTP = "/network/ntp"
+DROP_ON_OPEN = "/device/call/drop/lock-open"
+FORWARD_MODE = "/forward/mode"
+UPTIME = "/device/uptime"
+PANEL_SECTIONS = (
+    AUTO_ANSWER,
+    DIAL_TIME,
+    TALK_TIME,
+    VOLUME,
+    LIGHT,
+    PANEL_LANGUAGE,
+    CALL_SOUND,
+    ANSWER_SOUND,
+    RING_TONE,
+    SIP,
+    NTP,
+    DROP_ON_OPEN,
+    FORWARD_MODE,
+    NETWORK,
+    UPTIME,
+)
+# Running this path is a GET request: it must never be polled.
+PANEL_REBOOT = "/system/reboot/run"
 
 ANNOUNCEMENT_RUN = "/advanced/announcement/run"
 REBOOT = "/system/reboot"
@@ -41,17 +75,25 @@ class SettingsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     """Poll the settings sections the firmware supports."""
 
     def __init__(
-        self, hass: HomeAssistant, entry: ConfigEntry, client: BasipClient, info: dict
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: BasipClient,
+        info: dict,
+        sections: tuple[str, ...] = SECTIONS,
     ) -> None:
         super().__init__(
             hass,
             _LOGGER,
             config_entry=entry,
             name=f"{DOMAIN} settings",
-            update_interval=SETTINGS_INTERVAL,
+            update_interval=(
+                SETTINGS_INTERVAL if sections is SECTIONS else PANEL_SETTINGS_INTERVAL
+            ),
         )
         self.client = client
         self.info = info
+        self._sections = sections
         self._missing: set[str] = set()
         self._write_lock = asyncio.Lock()
 
@@ -60,7 +102,7 @@ class SettingsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         failed: BasipError | None = None
         # A write must not interleave with reading old values.
         async with self._write_lock:
-            for path in SECTIONS:
+            for path in self._sections:
                 if path in self._missing:
                     continue
                 try:
@@ -100,6 +142,11 @@ class SettingsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     )
                 elif path == LANGUAGE:
                     await self.client.write(LANGUAGE, {"language": value})
+                elif path == PANEL_LANGUAGE:
+                    await self.client.run(path, {"language": value})
+                elif path == RING_TONE:
+                    # The rest of this section describes the sound file.
+                    await self.client.write(path, {keys[0]: value})
                 else:
                     await self.client.write(path, body)
             except BasipError as err:

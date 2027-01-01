@@ -58,3 +58,4 @@ ACCESS_EVENTS = (
 )
 
 SETTINGS_INTERVAL = timedelta(seconds=30)
+PANEL_SETTINGS_INTERVAL = timedelta(minutes=5)

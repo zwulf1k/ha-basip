@@ -62,6 +62,17 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "Panel",
+        "menu_options": {
+          "panel": "Video and lock",
+          "pair": "Pair with a monitor",
+          "sound": "Custom sounds",
+          "sip": "SIP server",
+          "network": "Network",
+          "access": "Lock and codes"
+        }
+      },
       "bridge": {
         "title": "Building intercom on the monitor",
         "description": "You can leave this empty and set it up later.",
@@ -74,7 +85,7 @@
         }
       },
       "panel": {
-        "title": "Panel",
+        "title": "Video and lock",
         "data": {
           "rtsp_username": "Video username",
           "rtsp_password": "Video password",
@@ -83,12 +94,248 @@
           "rtsp_port": "Video port",
           "rtsp_path": "Video channel"
         },
-        "description": "The RTSP username and password are set on the panel's own page. Leave the password empty to keep the current one."
+        "description": "The RTSP username and password are set on the panel's own page. Leave the password empty to keep the current one. To talk, also turn on two-way audio in Settings → System → Labs (Home Assistant 2026.11 or newer). The panel answers by itself only while you talk."
+      },
+      "pair": {
+        "title": "Which monitor should ring?",
+        "description": "This step only compares the two devices. Nothing changes yet.",
+        "data": {
+          "monitor": "Monitor"
+        }
+      },
+      "pair_same": {
+        "title": "The panel and the monitor are already paired",
+        "description": "Both have the address {monitor_address} (building, unit, floor, apartment). There is nothing to change. You can test the bell: the monitor will ring as usual.",
+        "menu_options": {
+          "pair_button": "Test the bell"
+        }
+      },
+      "pair_differs": {
+        "title": "The addresses are different",
+        "description": "The panel looks for a monitor with its own address (building, unit, floor, apartment).\n\nPanel now: {panel_address}\n{monitor}: {monitor_address}\n\nThe panel will get the address {monitor_address}. The monitor stays as it is, and you can go back to the previous address.",
+        "menu_options": {
+          "pair_write": "Pair",
+          "pair_button": "Change nothing, test the bell"
+        }
+      },
+      "pair_shared": {
+        "title": "The panel is not set up for a single apartment",
+        "description": "Its mode: {panel_address}. If it serves a whole building, do not change it: other apartments would stop getting calls.\n\nIf the panel is only yours, it can take the address of the monitor: {monitor_address}.",
+        "menu_options": {
+          "pair_button": "Change nothing, test the bell",
+          "pair_write": "The panel is only mine, pair"
+        }
+      },
+      "pair_rang": {
+        "title": "The panel has called",
+        "description": "Did the monitor ring? The panel does not report that.",
+        "menu_options": {
+          "pair_done": "Yes, it rang",
+          "pair_button": "No, test again",
+          "pair_undo": "No, restore the previous address"
+        }
+      },
+      "pair_silent": {
+        "title": "No call",
+        "description": "The panel did not report a button press for a minute and a half. Check that it is powered and online.",
+        "menu_options": {
+          "pair_button": "Try again",
+          "pair_undo": "Restore the previous address",
+          "pair_done": "Finish"
+        }
+      },
+      "sound": {
+        "title": "Panel sounds",
+        "description": "These sounds play at the door. They do not change the melody of the monitor. Any audio file works: it is converted to mono 8 kHz and cut to the first {seconds} s.",
+        "data": {
+          "sound": "Sound",
+          "file": "File",
+          "factory": "Restore the factory sound"
+        }
+      },
+      "sip": {
+        "title": "SIP server of the panel",
+        "description": "Only needed if you run a SIP server. A panel and a monitor in one network work without it. With wrong data, calls through the server stop working.",
+        "data": {
+          "enabled": "Connect to the server",
+          "proxy": "Server",
+          "realm": "Domain, if different",
+          "user": "User",
+          "password": "Password",
+          "user_id": "Login name, if different",
+          "outbound": "Outbound proxy",
+          "transport": "Protocol",
+          "registration_interval": "Register again every, s"
+        },
+        "data_description": {
+          "password": "Leave empty to keep the current password."
+        }
+      },
+      "sip_failed": {
+        "title": "The server did not accept the panel",
+        "description": "The settings are saved, but the panel did not connect within 15 seconds. Check the address, user and password.",
+        "menu_options": {
+          "sip": "Edit",
+          "sip_undo": "Restore the previous settings",
+          "sip_keep": "Keep as is"
+        }
+      },
+      "network": {
+        "title": "Panel address",
+        "description": "These are the current values of the panel. With a wrong address the panel leaves the network and can only be fixed on site.",
+        "data": {
+          "dhcp": "Get the address from the router (DHCP)",
+          "ip_address": "IP address",
+          "mask": "Netmask",
+          "gateway": "Gateway",
+          "dns": "DNS"
+        }
+      },
+      "network_static": {
+        "title": "Set a static address?",
+        "description": "Now: {old}. New: {new}, without DHCP. Make sure no other device uses it.",
+        "menu_options": {
+          "network_apply": "Apply",
+          "network_cancel": "Change nothing"
+        }
+      },
+      "network_dhcp": {
+        "title": "Turn DHCP on?",
+        "description": "Now: {old}. The router will give the address. If it differs, add the panel again by its new address.",
+        "menu_options": {
+          "network_apply": "Apply",
+          "network_cancel": "Change nothing"
+        }
+      },
+      "access": {
+        "title": "Lock and codes",
+        "menu_options": {
+          "key_add": "Add a key or code",
+          "key_delete": "Delete a key or code",
+          "codes": "Opening codes and master card",
+          "lock_time": "Lock opening time",
+          "lock_type": "Lock type",
+          "door": "Exit button and door sensor"
+        }
+      },
+      "access_confirm": {
+        "title": "Apply?",
+        "description": "{changes}\n\nA mistake here can leave the door open or keep it from opening.",
+        "menu_options": {
+          "access_cancel": "Change nothing",
+          "access_apply": "Apply"
+        }
+      },
+      "lock_time": {
+        "title": "Lock opening time",
+        "description": "Seconds.",
+        "data": {
+          "timeout_1": "Lock 1 stays open, s",
+          "delay_1": "Lock 1, delay before opening, s",
+          "timeout_2": "Lock 2 stays open, s",
+          "delay_2": "Lock 2, delay before opening, s"
+        }
+      },
+      "lock_type": {
+        "title": "Lock type",
+        "description": "Change only if you replaced the lock.",
+        "data": {
+          "type_1": "Lock 1",
+          "type_2": "Lock 2"
+        }
+      },
+      "door": {
+        "title": "Exit button and door sensor",
+        "description": "Without the exit button you may be unable to leave.",
+        "data": {
+          "exit_button": "Exit button",
+          "unlock_no_sip": "Open the door when SIP is lost",
+          "unlock_after": "Open after, s",
+          "sensor": "Door sensor",
+          "sensor_mode": "What is connected",
+          "open_delay": "Alarm if open longer than, s",
+          "repeat": "Repeat the reminder",
+          "repeat_delay": "Repeat every, s"
+        }
+      },
+      "codes": {
+        "title": "Opening codes",
+        "description": "An empty field keeps the current code. Saved codes are not shown.",
+        "data": {
+          "dtmf_1": "Code during a call, lock 1",
+          "dtmf_2": "Code during a call, lock 2",
+          "dtmf_0": "Code during a call, both locks",
+          "master_card": "Master card",
+          "input_code_enable": "Open with a common code",
+          "input_code": "New common code, 4–8 digits"
+        }
+      },
+      "key_add": {
+        "title": "New key or code",
+        "description": "Without an end date it always works.",
+        "data": {
+          "name": "Name",
+          "owner": "For",
+          "identifier_type": "Kind",
+          "number": "Number or code",
+          "lock": "Lock",
+          "valid_from": "Valid from",
+          "valid_to": "Valid until",
+          "max_passes": "Number of entries"
+        }
+      },
+      "key_delete": {
+        "title": "Delete a key or code",
+        "description": "Numbers are not shown.",
+        "data": {
+          "key": "Key"
+        }
       }
     },
     "error": {
       "video_auth": "The video password is wrong",
-      "video_not_set": "The panel did not accept the new video password"
+      "video_not_set": "The panel did not accept the new video password",
+      "monitor_login": "This monitor has no password yet. Add it: Devices & services → bas-IP → the monitor → Reconfigure.",
+      "address_unknown": "The panel or the monitor did not give its address.",
+      "no_file": "Choose a file or tick the factory sound.",
+      "not_audio": "This file could not be read as audio.",
+      "sound_rejected": "The panel did not accept the sound.",
+      "password_length": "The password must have 6 to 31 characters.",
+      "sip_rejected": "The panel did not accept these settings.",
+      "bad_network": "Check the four addresses: the gateway must be in the same subnet as the panel.",
+      "bad_number": "The panel will not accept this number or code.",
+      "bad_name": "The name must be 1 to 100 characters.",
+      "bad_dates": "The end date must be after the start."
+    },
+    "progress": {
+      "pair_button": "Press the bell button on the panel. Waiting for a minute and a half."
+    },
+    "abort": {
+      "not_loaded": "The panel does not answer. Try again when it is online.",
+      "no_monitor": "Add a bas-IP monitor to Home Assistant first.",
+      "pair_done": "Done.",
+      "pair_undone": "The panel has its previous address again.",
+      "pair_rejected": "The panel did not accept the new address and kept the previous one.",
+      "pair_broken": "The address could not be restored. Open the web page of the panel and set the address {panel_address}.",
+      "sound_saved": "The sound is uploaded and turned on.",
+      "sound_restored": "The factory sound is back.",
+      "no_sip": "This panel does not offer SIP settings.",
+      "sip_saved": "The panel has connected to the server.",
+      "sip_off": "The settings are saved, the connection to the server is off.",
+      "sip_kept": "The settings stay as they are.",
+      "sip_undone": "The previous SIP settings are back.",
+      "sip_undone_password": "The previous settings are back except for the password: the panel does not show it. Enter the previous password again.",
+      "sip_undo_failed": "The settings could not be restored. Check the SIP section on the web page of the panel.",
+      "no_network": "This panel does not offer network settings.",
+      "network_cancelled": "Nothing was changed.",
+      "network_saved": "Done, the panel answers at {host}.",
+      "network_lost": "The settings were sent, but the panel does not answer at {host}. Look for it in the device list of your router.",
+      "unchanged": "Nothing was changed.",
+      "access_cancelled": "Nothing was changed.",
+      "access_saved": "The panel has accepted the changes.",
+      "access_failed": "The panel refused: {done} of {all} applied. Check the lock.",
+      "no_access_setting": "This panel does not offer these settings.",
+      "no_keys": "The panel has no keys or codes."
     }
   },
   "entity": {
@@ -104,6 +351,9 @@
       },
       "reboot": {
         "name": "Reboot monitor"
+      },
+      "panel_reboot": {
+        "name": "Reboot panel"
       }
     },
     "event": {
@@ -161,6 +411,36 @@
           "offline": "Disabled",
           "error": "Error"
         }
+      },
+      "last_call": {
+        "name": "Last call",
+        "state": {
+          "ringing": "Ringing",
+          "answered": "Answered",
+          "missed": "Missed",
+          "finished": "Finished"
+        }
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "netmask": {
+        "name": "Netmask"
+      },
+      "gateway": {
+        "name": "Gateway"
+      },
+      "dns": {
+        "name": "DNS"
+      },
+      "dhcp": {
+        "name": "DHCP"
+      },
+      "ntp_server": {
+        "name": "Time server"
+      },
+      "started": {
+        "name": "Started"
       }
     },
     "switch": {
@@ -196,6 +476,30 @@
       },
       "motion": {
         "name": "Motion detector"
+      },
+      "panel_answer": {
+        "name": "Auto answer"
+      },
+      "call_sound": {
+        "name": "Call sound"
+      },
+      "answer_sound": {
+        "name": "Call accepted sound"
+      },
+      "ring_tone": {
+        "name": "Ringback tone"
+      },
+      "light_gray": {
+        "name": "Black and white in the dark"
+      },
+      "light_in_talk": {
+        "name": "Camera light only during a call"
+      },
+      "ntp": {
+        "name": "Time from NTP"
+      },
+      "drop_on_open": {
+        "name": "End the call after opening"
       }
     },
     "number": {
@@ -204,6 +508,21 @@
       },
       "announcement_time": {
         "name": "Page display time"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "dial_time": {
+        "name": "Ring time"
+      },
+      "talk_time": {
+        "name": "Talk time limit"
+      },
+      "light_level": {
+        "name": "Camera light threshold"
+      },
+      "light_time": {
+        "name": "Camera light time"
       }
     },
     "text": {
@@ -236,6 +555,13 @@
       },
       "language": {
         "name": "Language"
+      },
+      "forward_mode": {
+        "name": "Call forwarding order",
+        "state": {
+          "all_at_once": "All at once",
+          "one_by_one": "One by one"
+        }
       }
     },
     "notify": {
@@ -251,11 +577,62 @@
     }
   },
   "exceptions": {
-    "open_failed": {
-      "message": "The panel did not open the door: {error}"
-    },
     "monitor_failed": {
-      "message": "The monitor did not run the command: {error}"
+      "message": "The device did not run the command: {error}"
+    }
+  },
+  "selector": {
+    "sound": {
+      "options": {
+        "ringback": "Ringback tone",
+        "call_start": "Call started",
+        "call_accepted": "Call accepted",
+        "incoming_call": "Call to the panel",
+        "lock_open": "Lock opened"
+      }
+    },
+    "transport": {
+      "options": {
+        "udp": "UDP",
+        "tcp": "TCP",
+        "tls": "TLS"
+      }
+    },
+    "lock_type": {
+      "options": {
+        "electromagnetic": "Electromagnetic",
+        "electromechanical": "Electromechanical"
+      }
+    },
+    "sensor_mode": {
+      "options": {
+        "door_sensor": "Door sensor",
+        "enter_button": "Entry button",
+        "concierge": "Concierge",
+        "call_button": "Call button"
+      }
+    },
+    "owner": {
+      "options": {
+        "owner": "Resident",
+        "guest": "Guest"
+      }
+    },
+    "identifier_type": {
+      "options": {
+        "inputCode": "Code",
+        "card": "Card",
+        "ukey": "Key fob",
+        "qr": "QR",
+        "license_plate": "Licence plate"
+      }
+    },
+    "key_lock": {
+      "options": {
+        "first": "First",
+        "second": "Second",
+        "all": "Both"
+      }
     }
   }
 }

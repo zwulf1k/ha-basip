@@ -1,13 +1,29 @@
-"""Monitor setting switches."""
+"""Setting switches."""
 
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .settings import ANNOUNCEMENT, CALLS, DND, MOTION, STANDBY, SettingEntity, build
+from .settings import (
+    ANNOUNCEMENT,
+    ANSWER_SOUND,
+    AUTO_ANSWER,
+    CALL_SOUND,
+    CALLS,
+    DND,
+    DROP_ON_OPEN,
+    LIGHT,
+    MOTION,
+    NTP,
+    RING_TONE,
+    STANDBY,
+    SettingEntity,
+    build,
+)
 
 ROWS = (
     ("dnd", DND, ("enable_dnd_mode_schedule",)),
@@ -21,6 +37,14 @@ ROWS = (
     ("announcement", ANNOUNCEMENT, ("enable",)),
     ("standby", STANDBY, ("enable",)),
     ("motion", MOTION, ("enable",)),
+    ("panel_answer", AUTO_ANSWER, ("is_enabled",)),
+    ("call_sound", CALL_SOUND, ("is_enabled",)),
+    ("answer_sound", ANSWER_SOUND, ("is_enabled",)),
+    ("ring_tone", RING_TONE, ("status",)),
+    ("light_gray", LIGHT, ("grayscale",)),
+    ("light_in_talk", LIGHT, ("only_in_talk",)),
+    ("ntp", NTP, ("enabled",)),
+    ("drop_on_open", DROP_ON_OPEN, ("is_enabled",)),
 )
 
 
@@ -33,6 +57,11 @@ async def async_setup_entry(
 
 
 class SettingSwitch(SettingEntity, SwitchEntity):
+    def __init__(self, *args) -> None:
+        super().__init__(*args)
+        if self._attr_translation_key in ("ntp", "drop_on_open"):
+            self._attr_entity_category = EntityCategory.CONFIG
+
     @property
     def is_on(self) -> bool:
         return bool(self.raw)

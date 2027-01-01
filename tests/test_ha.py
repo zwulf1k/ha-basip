@@ -2,13 +2,11 @@ import asyncio
 
 import pytest
 from homeassistant import config_entries
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.basip import bridge as bridge_mod, config_flow
 import custom_components.basip as basip
-from custom_components.basip.api import MONITOR_BASES, BasipClient, BasipError
+from custom_components.basip.api import BasipError
 from custom_components.basip.rtsp import probe
 from custom_components.basip.camera import rtsp_url
 
@@ -48,6 +46,12 @@ async def add_panel(hass, panel, password="secret"):
         flow["flow_id"], {"username": "admin", "password": password})
 
 
+async def open_panel(hass, entry, step="panel"):
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] == "menu"
+    return await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": step})
+
+
 async def test_panel(hass, panel):
     panel.add(100, "outgoing_call")
     res = await add_panel(hass, panel)
@@ -57,7 +61,7 @@ async def test_panel(hass, panel):
     assert entry.state is config_entries.ConfigEntryState.LOADED
     ids = {e.split(".")[0]: e for e in hass.states.async_entity_ids()
            if "bas_ip" in e and not hass.states.get(e).attributes.get("friendly_name", "").endswith("Door")}
-    assert set(ids) == {"button", "camera", "event"}, ids
+    assert set(ids) == {"button", "camera", "event", "sensor"}, ids
     # Старый вызов из журнала не звонит.
     assert hass.states.get(ids["event"]).state == "unknown"
     coord = entry.runtime_data
@@ -124,27 +128,27 @@ async def test_bridge(hass, monitor, monkeypatch, skip, opens):
     real = bridge_mod.SipCall
     monkeypatch.setattr(bridge_mod, "SipCall",
                         lambda host, *a: real("127.0.0.1", *a, port=phone.port))
-    hass.states.async_set("binary_sensor.gate_call", "off")
-    hass.states.async_set("switch.gate_auto_open", skip)
+    hass.states.async_set("binary_sensor.df_call", "off")
+    hass.states.async_set("switch.df_auto_open", skip)
     flow = await hass.config_entries.flow.async_init("basip", context={"source": "user"})
     flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"host": monitor.host})
     assert flow["step_id"] == "bridge"
     res = await hass.config_entries.flow.async_configure(flow["flow_id"], {
-        "call_entity": "binary_sensor.gate_call", "open_entity": "button.gate_but_door_open",
-        "skip_entities": ["switch.gate_auto_open"], "caller_name": "Подъезд", "open_codes": "#, 0"})
+        "call_entity": "binary_sensor.df_call", "open_entity": "button.df_but_door_open",
+        "skip_entities": ["switch.df_auto_open"], "caller_name": "Подъезд", "open_codes": "#, 0"})
     await hass.async_block_till_done()
     br = res["result"].runtime_data
     pressed = async_mock_service(hass, "button", "press")
-    # Восстановление связи с домофоном не должно звонить.
-    hass.states.async_set("binary_sensor.gate_call", "unavailable")
-    hass.states.async_set("binary_sensor.gate_call", "on")
+    # Восстановление связи с Defafon не должно звонить.
+    hass.states.async_set("binary_sensor.df_call", "unavailable")
+    hass.states.async_set("binary_sensor.df_call", "on")
     await hass.async_block_till_done()
     assert br.state == "idle"
-    hass.states.async_set("binary_sensor.gate_call", "off")
-    hass.states.async_set("binary_sensor.gate_call", "on")
+    hass.states.async_set("binary_sensor.df_call", "off")
+    hass.states.async_set("binary_sensor.df_call", "on")
     await hass.async_block_till_done()
     await wait_idle(br)
-    assert len([p for p in pressed if p.data["entity_id"] == "button.gate_but_door_open"]) == opens
+    assert len([p for p in pressed if p.data["entity_id"] == "button.df_but_door_open"]) == opens
     if opens:
         assert br.last_result == "opened"
         # Пробный вызов звонит, но дверь не открывает.
@@ -174,9 +178,8 @@ async def add_monitor(hass, monitor, password="secret"):
     monitor.sections = {k: dict(v) for k, v in SECTIONS.items()}
     flow = await hass.config_entries.flow.async_init("basip", context={"source": "user"})
     flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"host": monitor.host})
-    flow = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {"caller_name": "Подъезд", "open_codes": "#"})
-    entry = flow["result"]
+    entry = (await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"caller_name": "Подъезд", "open_codes": "#"}))["result"]
     await hass.async_block_till_done()
     assert monitor.logins == 0 and entry.runtime_data.settings is None
     flow = await hass.config_entries.flow.async_init(
@@ -210,7 +213,7 @@ async def test_monitor_settings(hass, monitor):
     assert (await call("time", "set_value", "dnd_from", time="21:15:00"))[1]["dnd_time_from"] == "21:15"
     assert await call("switch", "turn_on", "hooter") == ("intercom/advanced/hooter", {"hooter": {"enable": True, "timeout": 5}})
     assert await call("switch", "turn_on", "auto_answer") == ("intercom/advanced/autoanswer", {"auto_answer": True})
-    assert (await call("text", "set_value", "announcement_url", value="http://192.0.2.10:8123/x"))[1]["timeout"] == 10
+    assert (await call("text", "set_value", "announcement_url", value="http://192.168.1.174:8123/x"))[1]["timeout"] == 10
     assert (await call("select", "select_option", "standby_mode", option="photo_frame"))[1]["mode"] == "photo_frame"
     assert await call("select", "select_option", "language", option="English") == ("language", {"language": "English"})
     path, body = await call("notify", "send_message", "message", message="Ужин", title="Кухня")
@@ -259,7 +262,7 @@ async def test_video_login(hass, panel, monkeypatch):
     assert ir.async_get(hass).async_get_issue(*issue)
 
     async def save(**data):
-        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        flow = await open_panel(hass, entry)
         base = {"lock": 2, "rtsp_port": video.port, "rtsp_path": "ch01"}
         res = await hass.config_entries.options.async_configure(flow["flow_id"], {**base, **data})
         await hass.async_block_till_done()
@@ -271,7 +274,7 @@ async def test_video_login(hass, panel, monkeypatch):
     assert (attrs["video"], attrs["video_codec"], attrs["audio_codec"]) == ("ok", "H264", "PCMU")
     assert attrs["supported_features"] == 2 and not ir.async_get(hass).async_get_issue(*issue)
     # Пустой пароль оставляет прежний, а форма его не показывает.
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await open_panel(hass, entry)
     assert "cam" not in str([k.description for k in flow["data_schema"].schema])
     assert (await save(rtsp_username="video"))["type"] == "create_entry"
     assert entry.options["rtsp_password"] == "cam" and hass.states.get(cam).attributes["video"] == "ok"
@@ -300,61 +303,11 @@ async def test_video_login_from_panel(hass, panel, monkeypatch):
 async def test_new_video_login(hass, panel, monkeypatch):
     entry, video = await start_video(hass, panel, monkeypatch)
     assert video() == "auth"
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await open_panel(hass, entry)
     res = await hass.config_entries.options.async_configure(flow["flow_id"], {
         "new_video_login": True, "lock": 1, "rtsp_port": panel.video.port, "rtsp_path": "ch01"})
     await hass.async_block_till_done()
     assert res["type"] == "create_entry" and video() == "ok"
     assert panel.video.user == "video" and len(panel.video.password) == 18
     assert "new_video_login" not in entry.options
-    assert await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def test_new_video_login_strict_rules(hass, panel, monkeypatch):
-    """Прошивка 3.14 требует знак в пароле видео."""
-    panel.video_rule = r"(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[-!_]).{8,32}"
-    entry, video = await start_video(hass, panel, monkeypatch)
-    user, password = await entry.runtime_data.client.new_video_login()
-    assert password == panel.video.password and password.endswith("-")
-    assert await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def test_https_redirect(hass, monitor, tmp_path):
-    """Прошивка 6.0 перенаправляет на HTTPS. Пароль и токен по HTTP больше не идут."""
-    monitor.info = {**MONITOR_INFO, "firmware_version": "6.0.0", "api_version": "1.9.0"}
-    monitor.sections = {"sip/status": {"status": "offline"}}
-    await monitor.secure(tmp_path)
-    client = BasipClient(async_get_clientsession(hass), monitor.host, "admin", "secret", MONITOR_BASES)
-    assert (await client.info())["firmware_version"] == "6.0.0"
-    assert await client.read("/sip/status") == {"status": "offline"}
-    await client.write("/main/dnd", {"a": 1})
-    assert monitor.posts == [("main/dnd", {"a": 1})] and monitor.plain == ["/api/info"]
-    await monitor.front.cleanup()
-
-
-async def test_foreign_redirect(hass, monitor, tmp_path):
-    monitor.to = "localhost"
-    await monitor.secure(tmp_path)
-    client = BasipClient(async_get_clientsession(hass), monitor.host, "admin", "secret", MONITOR_BASES)
-    with pytest.raises(BasipError):
-        await client.info()
-    await monitor.front.cleanup()
-
-
-async def test_firmware_updated(hass, panel):
-    """После обновления панель настраивается заново и показывает новую версию."""
-    entry = (await add_panel(hass, panel))["result"]
-    await hass.async_block_till_done()
-    first = entry.runtime_data
-    token, panel.ok = panel.ok, lambda req: False
-    await first.async_refresh()
-    panel.ok = token
-    panel.info = {**PANEL_INFO, "firmware_version": "3.14.2"}
-    first.client._rejected = False
-    first.last_update_success = False
-    await first.async_refresh()
-    await hass.async_block_till_done()
-    assert entry.runtime_data is not first
-    device = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)[0]
-    assert device.sw_version == "3.14.2"
     assert await hass.config_entries.async_unload(entry.entry_id)

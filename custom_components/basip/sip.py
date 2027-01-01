@@ -19,7 +19,11 @@ _LOGGER = logging.getLogger(__name__)
 
 DTMF = "0123456789*#ABCD"
 # RTP payload type to a 20 ms frame of silence: PCMU and PCMA.
-SILENCE = {0: b"\xff" * 160, 8: b"\xd5" * 160}
+FRAME = 160
+SILENCE = {0: b"\xff" * FRAME, 8: b"\xd5" * FRAME}
+# Speech waiting to be sent: at most 0.3 s, then only the last 0.1 s is kept.
+MAX_SPEECH = 15 * FRAME
+KEEP_SPEECH = 5 * FRAME
 ALLOW = "INVITE, ACK, CANCEL, BYE, INFO, OPTIONS"
 
 OPENED = "opened"
@@ -89,6 +93,7 @@ class SipCall:
         on_open: Callable[[], Awaitable[None]],
         on_answer: Callable[[], None] | None = None,
         port: int = 5060,
+        on_audio: Callable[[bytes], None] | None = None,
     ) -> None:
         self.host = host
         self.port = port
@@ -97,6 +102,9 @@ class SipCall:
         self._codes = [code for code in codes if code]
         self._on_open = on_open
         self._on_answer = on_answer
+        # With a listener this is a conversation, always in PCMU.
+        self._on_audio = on_audio
+        self._speech = bytearray()
         self._call_id = secrets.token_hex(12)
         self._tag = secrets.token_hex(6)
         self._branch = "z9hG4bK" + secrets.token_hex(8)
@@ -117,6 +125,12 @@ class SipCall:
         self._result = FAILED
         self._sip: asyncio.DatagramTransport | None = None
         self._rtp: asyncio.DatagramTransport | None = None
+
+    def speak(self, audio: bytes) -> None:
+        """Queue PCMU sound for the far end. Late sound is dropped."""
+        self._speech += audio
+        if len(self._speech) > MAX_SPEECH:
+            del self._speech[:-KEEP_SPEECH]
 
     def cancel(self) -> None:
         """Stop the call: the visitor left or the door was opened elsewhere."""
@@ -206,6 +220,7 @@ class SipCall:
         ]
 
     async def _invite(self) -> None:
+        other = [] if self._on_audio else ["a=rtpmap:8 PCMA/8000"]
         sdp = "\r\n".join(
             [
                 "v=0",
@@ -213,9 +228,9 @@ class SipCall:
                 "s=intercom",
                 f"c=IN IP4 {self._ip}",
                 "t=0 0",
-                f"m=audio {self._rtp_port} RTP/AVP 0 8 101",
+                f"m=audio {self._rtp_port} RTP/AVP 0 {'8 ' if other else ''}101",
                 "a=rtpmap:0 PCMU/8000",
-                "a=rtpmap:8 PCMA/8000",
+                *other,
                 "a=rtpmap:101 telephone-event/8000",
                 "a=fmtp:101 0-16",
                 "a=sendrecv",
@@ -342,7 +357,13 @@ class SipCall:
             self._dtmf_type = int(kind.group(1))
 
     def _on_rtp(self, data: bytes, addr: tuple) -> None:
-        if len(data) < 16 or data[1] & 0x7F != self._dtmf_type:
+        if len(data) < 16:
+            return
+        kind = data[1] & 0x7F
+        if self._on_audio and kind == 0:
+            self._on_audio(data[12 + 4 * (data[0] & 0x0F) :])
+            return
+        if kind != self._dtmf_type:
             return
         stamp = struct.unpack_from("!I", data, 4)[0]
         event = data[12 + 4 * (data[0] & 0x0F)]
@@ -362,13 +383,20 @@ class SipCall:
             self._done.set()
 
     async def _silence(self) -> None:
-        """Send silence so the monitor does not treat the call as dropped."""
+        """Send speech, or silence so the far end does not drop the call."""
         if not self._rtp_to:
             return
         seq, stamp = random.randrange(2**16), random.randrange(2**31)
         ssrc = random.randrange(2**32)
+        clock = asyncio.get_running_loop().time
+        due = clock()
         while True:
             head = struct.pack("!BBHII", 0x80, self._audio_type, seq, stamp, ssrc)
-            self._rtp.sendto(head + SILENCE[self._audio_type], self._rtp_to)
-            seq, stamp = (seq + 1) % 2**16, (stamp + 160) % 2**32
-            await asyncio.sleep(0.02)
+            sound = SILENCE[self._audio_type]
+            if len(self._speech) >= FRAME:
+                sound = bytes(self._speech[:FRAME])
+                del self._speech[:FRAME]
+            self._rtp.sendto(head + sound, self._rtp_to)
+            seq, stamp = (seq + 1) % 2**16, (stamp + FRAME) % 2**32
+            due = max(due + 0.02, clock() - 0.1)
+            await asyncio.sleep(max(0, due - clock()))

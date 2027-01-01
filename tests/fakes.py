@@ -22,6 +22,7 @@ class FakePanel:
         self.info, self.password = info, password
         self.video, self.shown = None, None
         self.posts, self.runs, self.sections = [], [], {}
+        self.files, self.stuck = {}, False
         self.video_rule = r"[a-zA-Z0-9]+"
         self.plain, self.to = [], None
         self.opened, self.log, self.logins, self.token = [], [], 0, None
@@ -36,6 +37,8 @@ class FakePanel:
         if self.info["device_type"] == "monitor":
             app.router.add_get("/api/login", self.login)
             app.router.add_route("*", "/api/{path:.+}", self.section)
+        else:
+            app.router.add_route("*", "/api/v1/{path:.+}", self.section)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
         site = web.TCPSite(self.runner, "127.0.0.1", 0)
@@ -100,12 +103,36 @@ class FakePanel:
             return web.Response(status=404)
         if not self.ok(req):
             return web.json_response({"error": "Log In"}, status=401)
-        if req.method == "POST":
+        if req.method == "DELETE" and path.startswith("access/identifier/item/"):
+            self.posts.append((path, None))
+            return web.json_response({})
+        if req.method == "PATCH":
+            form = await req.post()
+            self.files[path] = form["wav_file"].file.read()
+            self.sections[path]["file"]["is_uploaded"] = True
+            return web.json_response({})
+        if req.method == "DELETE":
+            del self.files[path]
+            self.sections[path]["file"]["is_uploaded"] = False
+            return web.json_response({})
+        if req.method == "POST" and path == "access/identifier":
             self.posts.append((path, await req.json()))
+            return web.json_response({"uid": 9})
+        if req.method == "POST" and path.startswith("device/mode/"):
+            if self.stuck:
+                return web.json_response({"error": "x"}, status=400)
+            kind, q = path.rpartition("/")[2], dict(req.query)
+            self.posts.append((path, q))
+            self.sections["device/mode/current"] = {
+                "current_panel_mode": kind.capitalize(),
+                **{{"noUnit": "no_unit"}.get(k, k): int(v) if v.isdigit() else v == "true" for k, v in q.items()}}
+            return web.json_response({})
+        if req.method == "POST":
+            self.posts.append((path, dict(req.query) or await req.json()))
             if path in self.sections:
                 self.sections[path] = self.posts[-1][1]
             return web.json_response({})
-        if path in ("advanced/announcement/run", "system/reboot"):
+        if path in ("advanced/announcement/run", "system/reboot", "system/reboot/run"):
             self.runs.append(path)
             return web.json_response({})
         if path not in self.sections:
@@ -118,19 +145,20 @@ class FakePanel:
         self.opened.append(req.match_info["n"])
         return web.json_response({})
 
-    def add(self, stamp, key):
-        self.log.insert(0, {"timestamp": stamp, "category": "info", "name": {"key": key}})
+    def add(self, stamp, key, info=None):
+        self.log.insert(0, {"timestamp": stamp, "category": "info", "name": {"key": key}, "info": info})
 
 
 class FakeMonitor(asyncio.DatagramProtocol):
     """answer: снять трубку; via: как прислать код; code: что нажать."""
 
     def __init__(self, answer=True, via="rtp", code="#", status=None, silent=False,
-                 lose=0, audio="0"):
+                 lose=0, audio="0", echo=False, busy=0):
         self.answer, self.via, self.code = answer, via, code
         self.status, self.silent = status, silent
         self.lose, self.audio, self.payloads = lose, audio, set()
         self.seen, self.rtp_packets = [], 0
+        self.echo, self.busy, self.sound = echo, busy, set()
         self.rang = asyncio.Event()
 
     async def start(self, host="127.0.0.1"):
@@ -143,6 +171,9 @@ class FakeMonitor(asyncio.DatagramProtocol):
             def datagram_received(self, data, addr):
                 outer.rtp_packets += 1
                 outer.payloads.add(data[1] & 0x7F)
+                outer.sound.add(data[12:])
+                if outer.echo:
+                    outer.rtp.sendto(data, addr)
 
         self.rtp, _ = await loop.create_datagram_endpoint(Rtp, local_addr=(host, 0))
 
@@ -177,7 +208,9 @@ class FakeMonitor(asyncio.DatagramProtocol):
             self.inv = msg
             self.reply(msg, "180 Ringing")
             self.rang.set()
-            if self.status:
+            if self.seen.count("INVITE") <= self.busy:
+                self.reply(msg, "486 Busy Here")
+            elif self.status:
                 self.reply(msg, self.status)
             elif self.answer:
                 port = self.rtp.get_extra_info("sockname")[1]
@@ -215,6 +248,7 @@ class FakeRtsp:
 
     def __init__(self, user="video", password="cam"):
         self.user, self.password, self.tries = user, password, 0
+        self.asked = []
 
     async def start(self):
         self.server = await asyncio.start_server(self.serve, "127.0.0.1", 0)
@@ -225,11 +259,15 @@ class FakeRtsp:
         try:
             while True:
                 req = (await reader.readuntil(b"\r\n\r\n")).decode()
+                self.asked.append(req)
+                if not req.startswith("DESCRIBE"):
+                    writer.write(f"RTSP/1.0 200 OK\r\n{re.search('CSeq.*', req)[0].strip()}\r\nSession: cam\r\n\r\n".encode())
+                    continue
                 uri = req.split()[1]
                 good = md5(f"{md5(f'{self.user}:cam:{self.password}')}:n1:{md5(f'DESCRIBE:{uri}')}")
                 self.tries += "Authorization" in req
                 if f'response="{good}"' in req:
-                    writer.write(f"RTSP/1.0 200 OK\r\nContent-Length: {len(self.SDP)}\r\n\r\n{self.SDP}".encode())
+                    writer.write(f"RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: {len(self.SDP)}\r\n\r\n{self.SDP}".encode())
                 else:
                     writer.write(b'RTSP/1.0 401 Unauthorized\r\nWWW-Authenticate: Digest realm="cam", nonce="n1"\r\n\r\n')
         except (asyncio.IncompleteReadError, ConnectionError):

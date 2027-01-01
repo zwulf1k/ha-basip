@@ -13,9 +13,15 @@ from .bridge import MonitorBridge
 from .const import CONF_LOCK, DEFAULT_LOCK, DOMAIN
 from .coordinator import PanelCoordinator
 from .entity import device_info
-from .settings import ANNOUNCEMENT, ANNOUNCEMENT_RUN, REBOOT, SettingEntity
+from .settings import (
+    ANNOUNCEMENT,
+    ANNOUNCEMENT_RUN,
+    PANEL_REBOOT,
+    REBOOT,
+    SettingEntity,
+)
 
-COMMANDS = {"announcement_run": ANNOUNCEMENT_RUN, "reboot": REBOOT}
+COMMANDS = {"announcement_run": ANNOUNCEMENT_RUN, "reboot": REBOOT, "panel_reboot": PANEL_REBOOT}
 
 
 async def async_setup_entry(
@@ -32,7 +38,11 @@ async def async_setup_entry(
                 entities.append(CommandButton(entry, settings, "announcement_run"))
         async_add_entities(entities)
     else:
-        async_add_entities([OpenButton(entry)])
+        entities = [OpenButton(entry)]
+        settings = entry.runtime_data.settings
+        if settings and settings.data:
+            entities.append(CommandButton(entry, settings, "panel_reboot"))
+        async_add_entities(entities)
 
 
 class OpenButton(CoordinatorEntity[PanelCoordinator], ButtonEntity):
@@ -71,11 +81,11 @@ class TestCallButton(ButtonEntity):
 
 
 class CommandButton(SettingEntity, ButtonEntity):
-    """Show the page now or reboot the monitor."""
+    """Show the page now or reboot the device."""
 
     def __init__(self, *args) -> None:
         super().__init__(*args)
-        if self._attr_translation_key == "reboot":
+        if self._attr_translation_key != "announcement_run":
             self._attr_entity_category = EntityCategory.CONFIG
 
     async def async_press(self) -> None:

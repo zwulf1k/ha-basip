@@ -9,7 +9,7 @@ import hashlib
 import json
 import secrets
 from string import ascii_letters, ascii_lowercase, ascii_uppercase, digits
-from typing import Any
+from typing import Any, NamedTuple
 
 import aiohttp
 from yarl import URL
@@ -44,6 +44,14 @@ class BasipError(Exception):
 
 class BasipAuthError(BasipError):
     """The username or password was rejected."""
+
+
+class File(NamedTuple):
+    """A file to upload."""
+
+    field: str
+    name: str
+    data: bytes
 
 
 class BasipClient:
@@ -84,27 +92,41 @@ class BasipClient:
         params: dict[str, str] | None = None,
         auth: bool = False,
         body: Any = None,
+        method: str | None = None,
     ) -> tuple[int, bytes]:
         """GET, or POST when there is a body."""
-        status, answer, location = await self._send(path, params, auth, body)
+        status, answer, location = await self._send(path, params, auth, body, method)
         if status in REDIRECTS and self._origin.scheme == "http" and location:
             target = URL(location)
             if target.scheme == "https" and target.host == self._origin.host:
                 # Newer firmware moves the API to HTTPS.
                 self._origin = target.origin()
-                status, answer, _ = await self._send(path, params, auth, body)
+                status, answer, _ = await self._send(path, params, auth, body, method)
         return status, answer
 
     async def _send(
-        self, path: str, params: dict[str, str] | None, auth: bool, body: Any
+        self,
+        path: str,
+        params: dict[str, str] | None,
+        auth: bool,
+        body: Any,
+        method: str | None,
     ) -> tuple[int, bytes, str | None]:
         headers = {"Authorization": f"Bearer {self._token}"} if auth else {}
+        content: dict[str, Any] = {"json": body}
+        if isinstance(body, File):
+            # A form cannot be sent twice, so each attempt makes its own.
+            form = aiohttp.FormData()
+            form.add_field(
+                body.field, body.data, filename=body.name, content_type="audio/wav"
+            )
+            content = {"data": form}
         try:
             async with self._session.request(
-                "GET" if body is None else "POST",
+                method or ("GET" if body is None else "POST"),
                 f"{self._origin}{path}",
                 params=params,
-                json=body,
+                **content,
                 headers=headers,
                 timeout=TIMEOUT,
                 allow_redirects=False,
@@ -156,7 +178,11 @@ class BasipClient:
         raise BasipError("the device has no known API")
 
     async def _call(
-        self, path: str, params: dict[str, str] | None = None, body: Any = None
+        self,
+        path: str,
+        params: dict[str, str] | None = None,
+        body: Any = None,
+        method: str | None = None,
     ) -> tuple[int, bytes]:
         """Authorized request. Tokens live two hours, so a 401 renews it."""
         for attempt in range(2):
@@ -166,7 +192,7 @@ class BasipClient:
                     if self._token == used:
                         await self.login()
             status, answer = await self._get(
-                f"{self._base}{path}", params, auth=True, body=body
+                f"{self._base}{path}", params, True, body, method
             )
             if status != 401:
                 return status, answer
@@ -188,9 +214,11 @@ class BasipClient:
             return [item for item in items if isinstance(item, dict)]
         raise BasipError("the device has no log")
 
-    async def read(self, path: str) -> dict[str, Any] | None:
-        """A settings section, or None if the firmware lacks it."""
-        status, body = await self._call(path)
+    async def read(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> dict[str, Any] | None:
+        """Раздел настроек. None, если прошивка его не знает."""
+        status, body = await self._call(path, params)
         if status == 404:
             return None
         data = self._json(body) if status == 200 else None
@@ -204,9 +232,26 @@ class BasipClient:
         if status != 200:
             raise BasipError(f"the device rejected {path}, status {status}")
 
-    async def run(self, path: str) -> None:
-        """Run a command."""
-        status, _ = await self._call(path)
+    async def upload(self, path: str, field: str, name: str, data: bytes) -> None:
+        """Send a file."""
+        status, _ = await self._call(path, body=File(field, name, data), method="PATCH")
+        if status != 200:
+            raise BasipError(f"the device rejected the file, status {status}")
+
+    async def delete(self, path: str) -> None:
+        status, _ = await self._call(path, method="DELETE")
+        if status != 200:
+            raise BasipError(f"the device did not delete {path}, status {status}")
+
+    async def add(self, path: str, data: dict[str, Any]) -> None:
+        """Create a record. The answer holds only its number."""
+        status, _ = await self._call(path, body=data)
+        if status not in (200, 201):
+            raise BasipError(f"the device rejected {path}, status {status}")
+
+    async def run(self, path: str, params: dict[str, str] | None = None) -> None:
+        """Run a command. Values in the address go with a POST."""
+        status, _ = await self._call(path, params, {} if params else None)
         if status != 200:
             raise BasipError(f"command {path} failed, status {status}")
 
