@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ACCESS_EVENTS
+from .const import ACCESS_EVENTS, BUS_EVENT
 from .coordinator import PanelCoordinator
 from .entity import device_info
 
@@ -17,6 +17,14 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     async_add_entities([RingEvent(entry), AccessEvent(entry)])
+
+
+@callback
+def _fire(entity: "RingEvent | AccessEvent", kind: str) -> None:
+    entity.hass.bus.async_fire(
+        BUS_EVENT,
+        {"type": kind, "entity_id": entity.entity_id, "entry_id": entity.coordinator.config_entry.entry_id},
+    )
 
 
 class RingEvent(CoordinatorEntity[PanelCoordinator], EventEntity):
@@ -37,6 +45,7 @@ class RingEvent(CoordinatorEntity[PanelCoordinator], EventEntity):
     @callback
     def _ring(self) -> None:
         self._trigger_event("ring")
+        _fire(self, "ring")
         self.async_write_ha_state()
 
 
@@ -60,3 +69,4 @@ class AccessEvent(CoordinatorEntity[PanelCoordinator], EventEntity):
     def _access(self, key: str) -> None:
         self._trigger_event(key)
         self.async_write_ha_state()
+        _fire(self, key)

@@ -61,7 +61,7 @@ async def test_panel(hass, panel):
     assert entry.state is config_entries.ConfigEntryState.LOADED
     ids = {e.split(".")[0]: e for e in hass.states.async_entity_ids()
            if "bas_ip" in e and not hass.states.get(e).attributes.get("friendly_name", "").endswith("Door")}
-    assert set(ids) == {"button", "camera", "event", "sensor"}, ids
+    assert set(ids) == {"button", "camera", "event", "image", "sensor"}, ids
     # Старый вызов из журнала не звонит.
     assert hass.states.get(ids["event"]).state == "unknown"
     coord = entry.runtime_data

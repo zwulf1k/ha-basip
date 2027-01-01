@@ -46,6 +46,7 @@ from .const import (
     CONF_RTSP_PATH,
     CONF_RTSP_PORT,
     CONF_RTSP_USERNAME,
+    CONF_SAVE_PICTURES,
     CONF_SKIP_ENTITIES,
     DEFAULT_CALLER_NAME,
     DEFAULT_LOCK,
@@ -100,6 +101,7 @@ PANEL_OPTIONS = vol.Schema(
         vol.Optional(CONF_RTSP_USERNAME): str,
         vol.Optional(CONF_RTSP_PASSWORD): PASSWORD,
         vol.Optional(CONF_NEW_VIDEO_LOGIN, default=False): bool,
+        vol.Required(CONF_SAVE_PICTURES, default=False): bool,
         vol.Required(CONF_LOCK, default=DEFAULT_LOCK): vol.All(
             sel.NumberSelector(
                 sel.NumberSelectorConfig(

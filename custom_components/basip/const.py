@@ -59,3 +59,9 @@ ACCESS_EVENTS = (
 
 SETTINGS_INTERVAL = timedelta(seconds=30)
 PANEL_SETTINGS_INTERVAL = timedelta(minutes=5)
+
+CONF_SAVE_PICTURES = "save_pictures"
+# Pictures kept per panel in the media folder.
+KEEP_PICTURES = 200
+# Rings and access events on the Home Assistant event bus.
+BUS_EVENT = "basip_event"

@@ -1,4 +1,3 @@
-import json
 
 from .test_ha import add_panel, hosts, open_panel, panel  # noqa: F401
 

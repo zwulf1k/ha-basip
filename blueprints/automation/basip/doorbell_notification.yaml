@@ -1,0 +1,113 @@
+blueprint:
+  name: bas-IP, doorbell notification with a picture
+  description: >
+    When the panel rings, sends a picture from its camera to your phone with an
+    Open button. The button stops working after the waiting time.
+  domain: automation
+  source_url: https://github.com/zwulf1k/ha-basip/blob/main/blueprints/automation/basip/doorbell_notification.yaml
+  homeassistant:
+    min_version: 2026.3.0
+  input:
+    doorbell:
+      name: Doorbell event
+      selector:
+        entity:
+          filter:
+            - domain: event
+              integration: basip
+    camera:
+      name: Panel camera
+      selector:
+        entity:
+          filter:
+            - domain: camera
+              integration: basip
+    open_button:
+      name: Open door button
+      selector:
+        entity:
+          filter:
+            - domain: button
+              integration: basip
+    phone:
+      name: Phone
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    title:
+      name: Title
+      default: Doorbell
+      selector:
+        text:
+    message:
+      name: Message
+      default: Someone is at the door
+      selector:
+        text:
+    open_label:
+      name: Button text
+      default: Open
+      selector:
+        text:
+    timeout:
+      name: Waiting time
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 300
+          unit_of_measurement: s
+
+mode: restart
+
+variables:
+  camera: !input camera
+
+triggers:
+  - trigger: state
+    entity_id: !input doorbell
+
+conditions:
+  # Not on restart or when the panel comes back.
+  - condition: template
+    value_template: >
+      {{ trigger.from_state is not none
+         and trigger.from_state.state != 'unavailable'
+         and trigger.to_state.state not in ['unknown', 'unavailable'] }}
+
+actions:
+  - variables:
+      tag: "basip_{{ context.id }}"
+      action_open: "BASIP_OPEN_{{ context.id }}"
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: !input title
+    message: !input message
+    data:
+      tag: "{{ tag }}"
+      ttl: 0
+      priority: high
+      image: "/api/camera_proxy/{{ camera }}"
+      actions:
+        - action: "{{ action_open }}"
+          title: !input open_label
+  - wait_for_trigger:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ action_open }}"
+    timeout:
+      seconds: !input timeout
+  - if: "{{ wait.trigger is not none }}"
+    then:
+      - action: button.press
+        target:
+          entity_id: !input open_button
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    message: clear_notification
+    data:
+      tag: "{{ tag }}"

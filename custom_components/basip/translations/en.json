@@ -92,9 +92,10 @@
           "new_video_login": "Set a new video password on the panel (the old one stops working)",
           "lock": "Lock number",
           "rtsp_port": "Video port",
-          "rtsp_path": "Video channel"
+          "rtsp_path": "Video channel",
+          "save_pictures": "Keep ring and access pictures in the media folder"
         },
-        "description": "The RTSP username and password are set on the panel's own page. Leave the password empty to keep the current one. To talk, also turn on two-way audio in Settings → System → Labs (Home Assistant 2026.11 or newer). The panel answers by itself only while you talk."
+        "description": "The RTSP username and password are set on the panel's own page. Leave the password empty to keep the current one."
       },
       "pair": {
         "title": "Which monitor should ring?",
@@ -567,6 +568,19 @@
     "notify": {
       "message": {
         "name": "On-screen message"
+      }
+    },
+    "image": {
+      "last_ring": {
+        "name": "Last ring"
+      },
+      "last_access": {
+        "name": "Last access"
+      }
+    },
+    "lock": {
+      "door_lock": {
+        "name": "Door lock"
       }
     }
   },
